@@ -41,14 +41,28 @@
   document.getElementById('again').addEventListener('click', function () { done.hidden = true; form.hidden = false; form.elements.name.focus(); });
 })();
 
-// 3D 화덕. 글자를 먼저 보여준 뒤에 불러오고, 문제가 생기면 사진으로 바꾼다.
+// 오시는 길: 출발하는 곳을 고른다. 3D 지도가 없어도 글은 바뀐다.
+var chosen = 'market', map = null;
 (function () {
-  var root = document.documentElement, canvas = document.getElementById('oven'), times = document.querySelector('.times');
+  var group = document.querySelector('.from'), buttons = group.querySelectorAll('button');
+  function choose(name) {
+    chosen = name;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.go === name)); });
+    document.querySelectorAll('.steps').forEach(function (s) { s.classList.toggle('off', s.dataset.way !== name); });
+    if (map) map.go(name);
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { choose(b.dataset.go); }); });
+  group.hidden = false; choose('market');
+})();
+
+// 3D 화덕과 3D 지도. 글자를 먼저 보여준 뒤에 불러오고, 문제가 생기면 사진과 약도로 바꾼다.
+(function () {
+  var root = document.documentElement, canvas = document.getElementById('oven'), times = document.querySelector('.times'), box = document.getElementById('map');
   if (!root.classList.contains('d3')) return;
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function flat() { root.classList.remove('d3'); times.hidden = true; }
   function load() {
-    var font = document.fonts ? Promise.race([document.fonts.load('172px "Do Hyeon"', canvas.dataset.sign), new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {}) : Promise.resolve();
+    var font = document.fonts ? Promise.race([document.fonts.load('172px "Do Hyeon"', canvas.dataset.sign + box.dataset.market), new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {}) : Promise.resolve();
     Promise.all([import('./scene.js'), font]).then(function (all) {
       var scene = all[0].start(canvas, { sign: canvas.dataset.sign, still: still, first: 1, onLost: flat }), buttons = times.querySelectorAll('button');
       canvas.classList.add('on'); times.hidden = false;
@@ -58,6 +72,16 @@
           buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
         });
       });
+      // 지도는 가까이 내려왔을 때 만든다.
+      new IntersectionObserver(function (seen, watcher) {
+        if (!seen[0].isIntersecting) return;
+        watcher.disconnect();
+        try {
+          var view = box.querySelector('canvas');
+          map = all[0].startMap(view, { sign: box.dataset.sign, labels: box.dataset, still: still, way: chosen, onLost: flat });
+          view.classList.add('on');
+        } catch (e) { flat(); }
+      }, { rootMargin: '200px' }).observe(box);
     }).catch(flat);
   }
   if (document.readyState === 'complete') load(); else addEventListener('load', load);

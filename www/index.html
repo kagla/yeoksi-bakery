@@ -54,9 +54,24 @@ try { if (document.createElement('canvas').getContext('webgl2') && !(navigator.c
   <details><summary>남은 빵은 이렇게 보관하세요<span>12월 2일</span></summary><p>썰어서 얼린 뒤 드실 때 바로 구우면 됩니다. 냉장고에 넣으면 금방 굳습니다.</p></details>
 </div></div></section>
 
-<!-- 오시는 길 -->
-<section class="s w two" id="way"><div><h2>다 팔리면<br>일찍 닫아요</h2><p class="lead">오후 늦게 오신다면 전화로 남은 빵을 물어봐 주세요.</p><a class="tel" href="tel:0000000000">000-000-0000</a></div>
-<dl class="facts"><div><dt>여는 시간</dt><dd>오전 8시부터 저녁 7시</dd></div><div><dt>쉬는 날</dt><dd>일요일, 월요일</dd></div><div><dt>주소</dt><dd>예시시 새벽로 8</dd></div><div><dt>오는 길</dt><dd>새벽시장 정문에서 걸어서 2분</dd></div><div><dt>주차</dt><dd>새벽시장 주차장</dd></div></dl></section>
+<!-- 오시는 길: 지도 이름표는 아래 data- 값입니다. 길과 건물 자리는 src/map.src.js 에서 고칩니다. -->
+<section class="s w" id="way"><h2>시장 골목 끝<br>벽돌집입니다</h2>
+<div class="way">
+  <div>
+    <div class="from" role="group" aria-label="출발하는 곳" hidden><button type="button" data-go="market" aria-pressed="true">시장</button><button type="button" data-go="bus" aria-pressed="false">버스</button><button type="button" data-go="car" aria-pressed="false">자동차</button></div>
+    <div class="walk">
+      <div class="steps" data-way="market"><h3>새벽시장 정문에서 걸어서 2분</h3><ol><li>시장 정문을 나와 왼쪽으로 도세요.</li><li>새벽로를 따라 조금만 걸으세요.</li><li>지붕이 계단처럼 생긴 벽돌집입니다.</li></ol></div>
+      <div class="steps" data-way="bus"><h3>새벽다리 정류장에서 걸어서 5분</h3><ol><li>내린 자리에서 앞쪽 다리를 건너세요.</li><li>횡단보도를 건너 오른쪽으로 걸으세요.</li><li>시장 정문을 지나면 바로 보입니다.</li></ol></div>
+      <div class="steps" data-way="car"><h3>자동차로 오실 때</h3><ol><li>새벽로에서 시장 주차장으로 들어가세요.</li><li>차를 세우고 횡단보도를 건너세요.</li><li>길 건너 모퉁이가 저희 가게입니다.</li></ol></div>
+    </div>
+    <dl class="facts"><div><dt>여는 시간</dt><dd>오전 8시부터 저녁 7시</dd></div><div><dt>쉬는 날</dt><dd>일요일, 월요일</dd></div><div><dt>주소</dt><dd>예시시 새벽로 8</dd></div><div><dt>전화</dt><dd><a href="tel:0000000000">000-000-0000</a></dd></div></dl>
+    <p class="note">빵이 다 팔리면 일찍 닫습니다. 오후 늦게 오신다면 전화로 남은 빵을 물어봐 주세요.</p>
+  </div>
+  <div class="map" id="map" data-sign="새벽제빵소" data-shop="새벽제빵소" data-market="새벽시장" data-bus="새벽다리 정류장" data-parking="시장 주차장" data-river="새벽천" data-lane="새벽로">
+    <canvas role="img" aria-label="새벽시장, 버스 정류장, 시장 주차장과 빵집 위치를 보여주는 3D 동네 지도"></canvas>
+    <svg viewBox="0 0 560 400" role="img" aria-label="약도"><path fill="#eee3cf" d="M0 0h560v400H0z"/><path fill="#6fb3c4" d="M96 0h46v400H96z"/><path fill="#fff" d="M0 236h560v52H0zM374 0h52v240h-52z"/><path fill="#d9c7a6" d="M160 20h116v180H160zM444 50h100v150H444zM20 310h60v70H20zM170 310h360v70H170z"/><path fill="#b8371f" d="M296 140h62v72h-62zM176 176h84v26h-84z"/><circle cx="327" cy="176" r="13" fill="#ffd766"/><g font-size="17" font-weight="700" fill="#2b1a12"><text x="184" y="110">새벽시장</text><text x="284" y="128">새벽제빵소</text><text x="450" y="130">시장 주차장</text><text x="446" y="268">새벽로</text><text x="6" y="304">정류장</text></g></svg>
+  </div>
+</div></section>
 
 <!-- 예약과 문의: 보내는 일은 contact.php 가 합니다. -->
 <section class="s contact" id="contact"><div class="w two">
