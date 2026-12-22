@@ -87,7 +87,11 @@ DB, 회원가입, 관리자 화면이 없는 빵집 홈페이지입니다. PHP 8
 
 - three.js 0.188 (MIT)
 - PHPMailer 7.1.1 (LGPL 2.1, `private/phpmailer/LICENSE`)
-- 글꼴: Pretendard, Do Hyeon. 그림은 모두 이 저장소의 3D 장면에서 만들었습니다.
+- 글꼴: Pretendard, Do Hyeon. 그림은 이 저장소의 3D 장면에서 만들었습니다.
+- 크루아상 3D 모형과 그림(`www/croissant*.webp`): Poly Haven의 [Croissant](https://polyhaven.com/a/croissant), 스캔 Dario Barresi, 가공 Greg Zaal, CC0
+- 호밀빵과 바게트 3D 모형과 그림(`www/rye*.webp`, `www/baguette*.webp`): ambientCG의 [3D Bread 003](https://ambientcg.com/view?id=3DBread003), [3D Bread 011](https://ambientcg.com/view?id=3DBread011), CC0
+- 식빵과 소금빵 껍질 그림(`www/crust*.webp`): ambientCG의 [3D Bread 007](https://ambientcg.com/view?id=3DBread007)에서 잘라 만듦, CC0
+- CC0는 출처를 적지 않아도 되고, 영업용으로 쓰고 고쳐서 나눠 줘도 되는 조건입니다.
 
 ## 라이선스
 

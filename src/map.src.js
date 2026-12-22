@@ -6,6 +6,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createTraffic, drive } from './traffic.src.js';
 
 const PLACES = {
   shop: [2.9, 3.75, 0.7], market: [-2.6, 3.2, 1.9], bus: [-10.3, 1.8, 6.6], parking: [10.5, 1.2, -0.8], river: [-7.6, 0.7, -4.6],
@@ -56,8 +57,9 @@ export function startMap(canvas, { sign = '', labels = {}, still = false, way = 
   for (const x of [-8.78, -6.42]) land.box(0.14, 0.26, 20, 0xb7ab98, x, 0.1, 0);
   land.box(2.7, 0.14, 4.5, 0xcfc3ae, -7.6, 0.09, 4.3); land.box(2.7, 0.03, 2.6, ROAD, -7.6, 0.17, 4.3); for (const z of [2.1, 6.5]) { land.soft(2.8, 0.34, 0.14, 0xf4ead3, -7.6, 0.32, z, 0.03); for (const x of [-8.95, -7.6, -6.25]) { land.soft(0.22, 0.52, 0.22, 0xe0d2b8, x, 0.38, z, 0.03); } }
   const line = (x, z, w, d, y = 0.028) => land.box(w, 0.012, d, 0xfaf5e6, x, y, z);
-  for (let x = -13; x < 13.2; x += 1.15) if (x < -5.9 || x > -4.6) line(x, 4.3, 0.6, 0.07, x > -9.2 && x < -6.1 ? 0.192 : 0.028); for (let z = -9.4; z < 2.6; z += 1.15) line(6.4, z, 0.07, 0.6);
+  for (let x = -13; x < 13.2; x += 1.15) if (x < -5.9 || x > -4.6) line(x, 4.3, 0.6, 0.07, x > -9.2 && x < -6.1 ? 0.192 : 0.028); for (let z = -9.4; z < 0.4; z += 1.15) line(6.4, z, 0.07, 0.6);
   for (let z = 3.25; z < 5.5; z += 0.42) line(-5.3, z, 1.1, 0.22); for (let x = 5.25; x < 7.7; x += 0.42) line(x, 1.6, 0.22, 1.1);
+  line(-6.13, 4.95, 0.14, 1.16); line(-4.47, 3.65, 0.14, 1.16); line(7.12, 2.45, 1.24, 0.14); line(5.7, 0.75, 1.24, 0.14);   // 정지선
   // 시장 주차장
   land.box(5, 0.02, 5.2, 0xa7abac, 10.55, 0.115, -1.2); for (let i = 0; i < 6; i++) land.box(0.06, 0.012, 1.7, 0xfffaf0, 8.25 + i * 0.95, 0.132, -2.85); for (let i = 0; i < 6; i++) land.box(0.06, 0.012, 1.6, 0xfffaf0, 8.25 + i * 0.95, 0.132, 0.55); land.box(0.7, 0.05, 1.5, 0xb7b9b5, 7.95, 0.09, -1);
   const bench = (x, z, turn) => { for (const [w, h, d, yy, zz] of [[0.75, 0.05, 0.26, 0.32, 0], [0.75, 0.2, 0.04, 0.48, -0.13]]) land.box(w, h, d, 0x9a6438, x + Math.sin(turn) * zz, yy, z + Math.cos(turn) * zz, 0, turn); land.box(0.6, 0.2, 0.18, 0x59524a, x, 0.21, z, 0, turn); };
@@ -147,12 +149,16 @@ export function startMap(canvas, { sign = '', labels = {}, still = false, way = 
     for (const x of [-0.27, 0.27]) for (const z of [-L * 0.31, L * 0.31]) k.put(new CylinderGeometry(0.115, 0.115, 0.09, 14), 0x2e2b29, x, 0.13, z, 0, 0, Math.PI / 2); for (const x of [-0.18, 0.18]) { k.box(0.1, 0.07, 0.02, 0xfff3c2, x, 0.32, L / 2 + 0.005); k.box(0.1, 0.06, 0.02, 0xc04a38, x, 0.32, -L / 2 - 0.005); }
     return k.done();
   };
-  const traffic = [[car(0x2f7d94, true), 4.95, 1, 0.9, 4], [car(0xd9604a), 4.95, 1, 1.25, 17], [car(0xf2c14e), 3.65, -1, 1.35, 9], [car(0xf7f2e6), 3.65, -1, 1.1, 22]];
-  for (const [color, x, z, turn] of [[0x86a7a0, 8.72, -2.75, 0], [0xf0b63c, 10.62, -2.8, 0], [0xe9e4d6, 12.52, -2.7, 0], [0xc65a6c, 9.68, 0.6, Math.PI], [0x4f6a80, 11.57, 0.55, Math.PI]]) { const p = car(color); p.position.set(x, 0.13, z); p.rotation.y = turn; } const mine = car(0xb8371f); mine.scale.setScalar(1.06);
+  // 움직이는 것은 고정된 그림자에서 빼고, 발밑에 따라다니는 옅은 그늘을 단다. 그러지 않으면 떠난 자리에 그림자가 얼룩처럼 남는다
+  const spotted = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 6, 32, 32, 32); r.addColorStop(0, 'rgba(40,36,34,.42)'); r.addColorStop(0.6, 'rgba(40,36,34,.3)'); r.addColorStop(1, 'rgba(40,36,34,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); })();
+  const mover = (m, w, d) => { m.traverse((x) => { x.castShadow = false; }); const s = new Mesh(new PlaneGeometry(w, d), spotted); s.rotation.x = -Math.PI / 2; s.position.y = 0.022; m.add(s); return m; };
+  const HALF = 13.5, MINE = 1.22, cars = [[mover(car(0x2f7d94, true), 0.9, 2.8), 4.95, 1, 0.9, -9.5], [mover(car(0xd9604a), 0.9, 1.5), 4.95, 1, 1.25, 3.5], [mover(car(0xf2c14e), 0.9, 1.5), 3.65, -1, 1.35, -4.5], [mover(car(0xf7f2e6), 0.9, 1.5), 3.65, -1, 1.1, 8.5]];
+  const traffic = createTraffic({ half: HALF, zone: [-5.95, -4.65], lines: { 1: -6.24, [-1]: 4.36 }, cars: cars.map(([, , dir, speed, s], i) => ({ dir, speed, s, len: i ? 1.18 : 2.53 })) }), inLane = ([, z]) => z > 2.6;
+  for (const [color, x, z, turn] of [[0x86a7a0, 8.72, -2.75, 0], [0xf0b63c, 10.62, -2.8, 0], [0xe9e4d6, 12.52, -2.7, 0], [0xc65a6c, 9.68, 0.6, Math.PI], [0x4f6a80, 11.57, 0.55, Math.PI]]) { const p = car(color); p.position.set(x, 0.13, z); p.rotation.y = turn; } const mine = mover(car(0xb8371f), 0.9, 1.5);
   const person = new Group(); scene.add(person);
   { const k = kit(); k.put(new CapsuleGeometry(0.11, 0.26, 6, 12), 0xd9604a, 0, 0.47, 0); k.put(new SphereGeometry(0.115, 16, 12), 0xf0c39b, 0, 0.79, 0); k.put(new SphereGeometry(0.122, 16, 10, 0, 6.3, 0, 1.45), 0x3a2a22, 0, 0.805, -0.015); k.box(0.19, 0.24, 0.1, 0xf2c14e, 0, 0.5, -0.13); k.done(person); }
   const legs = [-0.055, 0.055].map((x) => { const g = new Group(); g.position.set(x, 0.32, 0); person.add(g); const k = kit(); k.put(new CylinderGeometry(0.042, 0.038, 0.28, 8), 0x33454f, 0, -0.14, 0); k.box(0.08, 0.05, 0.14, 0x2e2b29, 0, -0.27, 0.025); k.done(g); return g; });
-  person.scale.setScalar(1.25);
+  person.scale.setScalar(1.25); mover(person, 0.5, 0.5);
 
   /* 길 안내 점선 */
   const dotsMat = new MeshBasicMaterial({ color: 0xd8432b }), dots = new InstancedMesh(new CylinderGeometry(0.1, 0.1, 0.03, 16), dotsMat, 90); dots.frustumCulled = false; scene.add(dots);
@@ -163,13 +169,15 @@ export function startMap(canvas, { sign = '', labels = {}, still = false, way = 
     for (let n = 0; n < 3; n++) { const q = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), cut = Math.min(0.25, 0.45 / len / (n + 1)); if (i) q.push([a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut]); if (i < p.length - 2) q.push([b[0] - (b[0] - a[0]) * cut, b[1] - (b[1] - a[1]) * cut]); } q.push(p[p.length - 1]); p = q; }
     const at = [0]; for (let i = 1; i < p.length; i++) at.push(at[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
     routes[name] = { ...w, length: at[at.length - 1], point(s) { let i = 1; while (i < at.length - 1 && at[i] < s) i++; const t = Math.max(0, Math.min(1, (s - at[i - 1]) / (at[i] - at[i - 1] || 1))), a = p[i - 1], b = p[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]; } };
+    // 사람이 차도를 건너는 구간
+    const r = routes[name], on = []; if (w.by === 'walk') for (let s = 0; s < r.length; s += 0.05) { const [x, z] = r.point(s); if (z > 3 && z < 5.6) on.push(s); } r.cross = on.length ? [on[0] - 0.12, on[on.length - 1] + 0.1] : null;
   }
   const ground = (x, z) => x > -8.95 && x < -6.25 ? 0.17 : (z > 3 && z < 5.6) || (x > 5 && x < 7.8 && z < 3) ? 0.05 : 0.15;
 
   /* 이름표: 글자는 HTML 로 얹어 또렷하게 보인다 */
   const tags = Object.entries(PLACES).filter(([k]) => labels[k]).map(([k, p]) => { const el = document.createElement('span'); el.className = 'tag tag-' + k; el.textContent = labels[k]; canvas.parentNode.appendChild(el); return { el, k, at: new Vector3(...p) }; });
 
-  let now = routes[way] || routes.market, name = way, walked = 0, rest = 0, shown = 0, age = still ? 9 : 0, time = 0, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0, W = 1, H = 1, last = 0, frame = 0, visible = true, dead = false;
+  let now = routes[way] || routes.market, name = way, walked = 0, rest = 0, speed = 0, entered = false, shown = 0, age = still ? 9 : 0, time = 0, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0, W = 1, H = 1, last = 0, frame = 0, visible = true, dead = false;
   const look = new Vector3(...now.look); let far = now.far;
   const v = new Vector3(), m4 = new Matrix4();
   const step = (dt) => {
@@ -178,14 +186,22 @@ export function startMap(canvas, { sign = '', labels = {}, still = false, way = 
     for (const m of rising) { const t = Math.max(0, Math.min(1, (age - 0.15 - m.userData.at) / 0.75)), e = t >= 1 ? 1 : 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2); m.scale.y = Math.max(0.001, e); m.visible = t > 0; }
     if (age < 3) renderer.shadowMap.needsUpdate = true;
     const reveal = age > 1.5 || still; shown = still ? now.length : reveal ? Math.min(now.length, shown + dt * 7) : 0;
-    if (still) walked = now.length * 0.55; else if (reveal) { if (walked < now.length) walked += dt * (now.by === 'car' ? 2.1 : 1.15); else if ((rest += dt) > 2) { walked = rest = 0; } }
+    // 사람은 차가 설 수 있을 때 건너고, 길 안내 차는 다른 차들 사이에 끼어 간다
+    const spot = now.point(walked), guest = !still && now.by === 'car' && entered && inLane(spot) ? { dir: -1, s: -spot[0], len: MINE } : null, asked = !still && !!now.cross && reveal && walked > now.cross[0] - 1.4 && walked < now.cross[1];
+    if (!still) traffic.step(dt, asked, guest);
+    let moving = false;
+    if (still) walked = now.length * 0.55; else if (reveal) {
+      if (walked >= now.length) { if ((rest += dt) > 2) { walked = rest = speed = 0; entered = false; } }
+      else if (now.by === 'car') { if (!entered && traffic.free(-1, -now.point(0)[0], MINE)) { entered = true; speed = 1; mine.rotation.y = spot[2]; } if (entered) { let go; [speed, go] = drive(speed, 2.1, guest ? traffic.room(guest) : 99, dt); walked += go; } }
+      else { let next = walked + dt * 1.15; if (now.cross && walked <= now.cross[0] && next > now.cross[0] && !traffic.clear()) next = now.cross[0]; moving = next > walked; walked = next; }
+    }
     const count = Math.min(90, Math.floor(shown / 0.36)); dots.count = count;
     for (let i = 0; i < count; i++) { const [x, z] = now.point((i + 0.5) * 0.36), s = still ? 1 : 0.86 + 0.24 * Math.max(0, Math.sin(time * 4 - i * 0.55)); dots.setMatrixAt(i, m4.makeScale(s, 1, s).setPosition(x, ground(x, z) + 0.02, z)); } dots.instanceMatrix.needsUpdate = true;
     const [gx, gz] = now.point(now.length), beat = still ? 1 : 1 + Math.sin(time * 3.4) * 0.12; goal.position.set(gx, 0.2, gz); goal.scale.set(beat, beat, 1); goal.visible = shown >= now.length;
-    const [x, z, dir] = now.point(Math.min(walked, now.length)), walk = now.by === 'walk'; person.visible = walk && reveal; mine.visible = !walk && reveal;
+    const [x, z, dir] = now.point(Math.min(walked, now.length)), walk = now.by === 'walk'; person.visible = walk && reveal; mine.visible = !walk && reveal && (still || entered); if (mine.visible) mine.scale.setScalar(1.06 * (still ? 1 : Math.min(1, (walked + 0.1) / 0.8)));
     const mover = walk ? person : mine; mover.position.set(x, ground(x, z) - 0.02, z); let turn = dir - mover.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); mover.rotation.y += turn * (still ? 1 : 1 - Math.exp(-dt * 9));
-    if (walk) { const sw = walked < now.length && !still ? Math.sin(time * 9) : 0.15; legs[0].rotation.x = sw * 0.6; legs[1].rotation.x = -sw * 0.6; person.position.y += Math.abs(sw) * 0.03; }
-    traffic.forEach(([m, lane, sign2, speed, start]) => { const x2 = (((start + time * speed) % 27) + 27) % 27 - 13.5, x3 = x2 * sign2, up = Math.max(0, Math.min(1, (2 - Math.abs(x3 + 7.6)) / 0.6)); m.position.set(x3, 0.02 + up * 0.16, lane); m.rotation.y = sign2 * Math.PI / 2; const edge = Math.min(1, (13.3 - Math.abs(x2)) / 0.9); m.scale.setScalar(Math.max(0.001, edge)); });
+    if (walk) { const sw = moving ? Math.sin(time * 9) : 0.15; legs[0].rotation.x = sw * 0.6; legs[1].rotation.x = -sw * 0.6; person.position.y += Math.abs(sw) * 0.03; }
+    cars.forEach(([m, lane, sign2], i) => { const c = traffic.cars[i], x2 = c.s, x3 = x2 * sign2, up = Math.max(0, Math.min(1, (2 - Math.abs(x3 + 7.6)) / 0.6)); m.position.set(x3, 0.02 + up * 0.16, lane); m.rotation.y = sign2 * Math.PI / 2; const edge = Math.min(1, (13.3 - Math.abs(x2)) / 0.9); m.scale.setScalar(Math.max(0.001, edge)); m.visible = !c.out; });
   };
   const draw = () => {
     const a = -0.2 + yaw, p = 0.79 + pitch, narrow = W / H < 1.15, r = far * (narrow ? 1.22 : 1);
@@ -206,5 +222,7 @@ export function startMap(canvas, { sign = '', labels = {}, still = false, way = 
   new ResizeObserver(resize).observe(canvas);
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   step(0); resize(); settle();
-  return { go(next) { if (!routes[next] || next === name) return; name = next; now = routes[next]; walked = rest = shown = 0; person.rotation.y = mine.rotation.y = now.point(0)[2]; settle(); }, get frames() { return renderer.info.render.frame; }, get calls() { return renderer.info.render.calls; } };
+  return { go(next) { if (!routes[next] || next === name) return; name = next; now = routes[next]; walked = rest = shown = speed = 0; entered = false; person.rotation.y = mine.rotation.y = now.point(0)[2]; settle(); }, get frames() { return renderer.info.render.frame; }, get calls() { return renderer.info.render.calls; },
+    // 차가 겹치거나 사람 앞에서 안 서는지 시험할 때 쓴다
+    get now() { const p = now.point(Math.min(walked, now.length)); return { cars: cars.map(([m], i) => ({ x: m.position.x, z: m.position.z, size: m.scale.x, ...traffic.cars[i] })), mine: mine.visible ? [p[0], p[1]] : null, person: person.visible ? [p[0], p[1]] : null }; } };
 }
